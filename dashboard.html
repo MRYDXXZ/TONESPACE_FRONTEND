@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard | Tone Space</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.4.19/dist/full.min.css" rel="stylesheet">
+</head>
+<body class="bg-base-200 min-h-screen">
+    <div class="navbar bg-base-100 px-8 border-b border-white/5">
+        <div class="flex-1 text-2xl font-black text-emerald-500">TONE SPACE.</div>
+        <div class="flex-none">
+            <button class="btn btn-ghost" onclick="location.href='booking.html'">New Booking</button>
+            <button class="btn btn-error btn-outline btn-sm ml-4" onclick="logout()">Logout</button>
+        </div>
+    </div>
+
+    <div class="p-10 max-w-7xl mx-auto">
+        <h2 class="text-3xl font-bold mb-8">Available Studios</h2>
+        <div id="studio-list" class="grid grid-cols-1 md:grid-cols-3 gap-8"></div>
+
+        <!-- Booking History Section -->
+        <div class="mt-16 pt-12 border-t border-white/10">
+            <h2 class="text-3xl font-bold mb-8">📅 Riwayat Booking Anda</h2>
+            <div class="overflow-x-auto bg-slate-900 rounded-2xl border border-white/5 shadow-xl">
+                <table class="table w-full">
+                    <thead class="bg-slate-800">
+                        <tr class="border-b border-white/5">
+                            <th class="text-emerald-400">ID Booking</th>
+                            <th class="text-emerald-400">Studio</th>
+                            <th class="text-emerald-400">Jadwal</th>
+                            <th class="text-emerald-400">Status</th>
+                            <th class="text-emerald-400">Total Harga</th>
+                            <th class="text-emerald-400">Tanggal Booking</th>
+                        </tr>
+                    </thead>
+                    <tbody id="booking-history">
+                        <tr>
+                            <td colspan="6" class="text-center py-8 text-slate-400">
+                                <div class="flex justify-center items-center gap-2">
+                                    <div class="loading loading-spinner"></div>
+                                    Memuat data booking Anda...
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div id="booking-error" class="alert alert-warning mt-4 hidden">
+                <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4v2m0 4v2M7.47 11a9.009 9.009 0 1116.06 0"/></svg>
+                <span id="booking-error-text">Tidak ada riwayat booking</span>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/auth.js"></script>
+    <script src="js/api.js"></script>
+    <script>
+        checkAuth();
+
+        // Load booking history
+        async function loadMyBookings() {
+            try {
+                const bookings = await apiRequest('booking');
+                const container = document.getElementById('booking-history');
+                const errorDiv = document.getElementById('booking-error');
+
+                if (bookings && bookings.length > 0) {
+                    errorDiv.classList.add('hidden');
+
+                    // Fungsi untuk format tanggal agar tidak "Invalid Date"
+                    const formatTgl = (dateStr) => {
+                        if (!dateStr) return '-';
+                        const d = new Date(dateStr);
+                        return isNaN(d) ? '-' : d.toLocaleDateString('id-ID', {
+                            day: '2-digit', month: 'short', year: 'numeric'
+                        });
+                    };
+
+                    container.innerHTML = bookings.map(b => {
+                        // Get status badge color
+                        let badgeClass = 'badge-warning';
+                        if (b.status_pembayaran === true) badgeClass = 'badge-success';
+
+                        // Get studio name
+                        const studioName = b.nama_studio || 'Studio ' + b.jadwal;
+
+                        // Format jadwal
+                        const jadwalTime = b.jam_mulai
+                            ? new Date(b.jam_mulai).toLocaleString('id-ID')
+                            : '-';
+
+                        // Format price
+                        const harga = b.total_harga
+                            ? new Intl.NumberFormat('id-ID', {
+                                style: 'currency',
+                                currency: 'IDR',
+                                minimumFractionDigits: 0
+                            }).format(b.total_harga)
+                            : '-';
+
+                        // Format booking date
+                        const tglBooking = formatTgl(b.tanggal_booking);
+
+                        const statusText = b.status_pembayaran ? 'LUNAS' : 'PENDING';
+
+                        return `
+                            <tr class="border-b border-white/5 hover:bg-slate-800 transition-colors">
+                                <td><span class="badge badge-outline text-emerald-400">#${b.id}</span></td>
+                                <td class="font-semibold">${studioName}</td>
+                                <td class="text-sm text-slate-400">${jadwalTime}</td>
+                                <td><span class="badge ${badgeClass} font-bold">${statusText}</span></td>
+                                <td class="text-emerald-400 font-bold">${harga}</td>
+                                <td class="text-sm text-slate-400">${tglBooking}</td>
+                            </tr>
+                        `;
+                    }).join('');
+                } else {
+                    container.innerHTML = `
+                        <tr>
+                            <td colspan="6" class="text-center py-8">
+                                <div class="text-slate-400">
+                                    <p class="mb-2">Belum ada riwayat booking</p>
+                                    <button onclick="location.href='booking.html'" class="btn btn-sm btn-emerald-600 text-white">
+                                        Mulai Booking Sekarang
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                    errorDiv.classList.add('hidden');
+                }
+            } catch (err) {
+                console.error('Error loading bookings:', err);
+                const errorDiv = document.getElementById('booking-error');
+                const errorText = document.getElementById('booking-error-text');
+                errorText.textContent = 'Error: ' + err.message;
+                errorDiv.classList.remove('hidden');
+            }
+        }
+
+        // Main page load
+        window.onload = async () => {
+            // Load studios
+            try {
+                const studios = await apiRequest('studios');
+                const container = document.getElementById('studio-list');
+                container.innerHTML = studios.map((s, index) => {
+                    const studioImages = [
+                        "https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?q=80&w=800",
+                        "https://images.unsplash.com/photo-1559732782-b75c04a60156?q=80&w=800",
+                        "https://images.unsplash.com/photo-1520529011357-6a1ae090d027?q=80&w=800",
+                        "https://images.unsplash.com/photo-1514320298324-1ed6f0bb573e?q=80&w=800",
+                        "https://images.unsplash.com/photo-1511379938547-c1f69419868d?q=80&w=800",
+                        "https://images.unsplash.com/photo-1516280440614-37939bbacd81?q=80&w=800",
+                        "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?q=80&w=800",
+                        "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?q=80&w=800",
+                        "https://images.unsplash.com/photo-1487180144351-b8472da7d491?q=80&w=800",
+                    ];
+                    const imgUrl = studioImages[index % studioImages.length];
+
+                    return `
+                    <div class="group relative bg-slate-900 rounded-2xl overflow-hidden border border-slate-800 hover:border-emerald-500/50 transition-all duration-500 shadow-2xl">
+                        <div class="h-56 overflow-hidden relative">
+                            <img src="${imgUrl}" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 opacity-60">
+                            <div class="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/20 to-transparent"></div>
+                            <div class="absolute top-4 right-4 bg-emerald-500 text-slate-950 font-black px-3 py-1 rounded-lg shadow-lg text-sm">
+                                Rp ${Number(s.harga_per_jam).toLocaleString()}
+                            </div>
+                        </div>
+                        <div class="p-6 relative -mt-10">
+                            <div class="bg-slate-900/80 backdrop-blur-md p-4 rounded-xl border border-white/5 shadow-xl">
+                                <h3 class="text-xl font-bold text-white group-hover:text-emerald-400 transition-colors">${s.nama}</h3>
+                                <div class="flex items-center gap-2 mt-1 text-slate-400">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/></svg>
+                                    <span class="text-xs truncate">${s.lokasi}</span>
+                                </div>
+                                <div class="flex items-center justify-between mt-6">
+                                    <span class="text-[10px] uppercase tracking-widest text-slate-500 font-bold">Premium Quality</span>
+                                    <button onclick="location.href='booking.html'" class="btn btn-sm btn-emerald-500 border-none text-slate-950 font-bold px-6 rounded-lg hover:bg-emerald-400">
+                                        Book Now
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    `;
+                }).join('');
+            } catch (err) {
+                console.error('Error loading studios:', err);
+            }
+
+            // Load booking history
+            loadMyBookings();
+        };
+    </script>
+</body>
+</html>

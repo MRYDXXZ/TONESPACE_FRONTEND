@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <title>Tone Space | Login</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.4.19/dist/full.min.css" rel="stylesheet">
+</head>
+<body class="bg-neutral min-h-screen flex items-center justify-center bg-[url('https://images.unsplash.com/photo-1514320298324-1ed6f0bb573e?q=80&w=2070')] bg-cover">
+    <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
+    <div class="card w-96 bg-base-100 shadow-2xl border border-white/10 relative z-10">
+        <div class="card-body">
+            <h1 class="text-4xl font-black text-emerald-500 italic">TONE SPACE.</h1>
+            <p class="text-slate-500 text-xs mb-6">PRO STUDIO BOOKING SYSTEM</p>
+            <input type="text" id="user" placeholder="Username" class="input input-bordered w-full mb-2" />
+            <input type="password" id="pass" placeholder="Password" class="input input-bordered w-full" />
+            <button id="btnLogin" onclick="login()" class="btn btn-emerald-600 btn-block mt-4 text-white">Sign In</button>
+        </div>
+    </div>
+    <script src="js/auth.js"></script>
+</body>
+</html>

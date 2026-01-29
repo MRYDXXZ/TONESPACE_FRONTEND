@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <title>Konfirmasi Pembayaran | Tone Space</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.4.19/dist/full.min.css" rel="stylesheet">
+</head>
+<body class="bg-base-200 min-h-screen">
+    <div class="navbar bg-base-100 px-8 border-b border-white/5">
+        <div class="flex-1 text-2xl font-black text-emerald-500">TONE SPACE.</div>
+        <div class="flex-none">
+            <button class="btn btn-ghost" onclick="location.href='dashboard.html'">Kembali ke Dashboard</button>
+            <button class="btn btn-error btn-outline btn-sm ml-4" onclick="logout()">Logout</button>
+        </div>
+    </div>
+
+    <div class="p-10 max-w-2xl mx-auto">
+        <h2 class="text-3xl font-bold mb-2">💳 Konfirmasi Pembayaran</h2>
+        <p class="text-slate-400 text-sm mb-8">Lengkapi detail pembayaran untuk booking Anda</p>
+
+        <div class="card bg-base-100 shadow-xl border border-white/5">
+            <div class="card-body">
+                <form id="formPembayaran">
+                    <div class="form-control w-full mb-6">
+                        <label class="label">
+                            <span class="label-text font-semibold">ID Booking</span>
+                        </label>
+                        <input type="number" id="bookingId" class="input input-bordered w-full bg-slate-800 border-slate-700" placeholder="Masukkan ID Booking Anda" required>
+                        <label class="label">
+                            <span class="label-text-alt text-slate-500">Cek ID booking di Dashboard Anda</span>
+                        </label>
+                    </div>
+
+                    <div class="form-control w-full mb-6">
+                        <label class="label">
+                            <span class="label-text font-semibold">Metode Pembayaran</span>
+                        </label>
+                        <select id="metode" class="select select-bordered w-full bg-slate-800 border-slate-700" required>
+                            <option value="">-- Pilih Metode Pembayaran --</option>
+                            <option value="transfer_bank">Transfer Bank</option>
+                            <option value="e_wallet">E-Wallet (OVO/Dana/GoPay)</option>
+                            <option value="cash">Cash di Studio</option>
+                        </select>
+                    </div>
+
+                    <div class="form-control w-full mb-6">
+                        <label class="label">
+                            <span class="label-text font-semibold">Jumlah Pembayaran</span>
+                        </label>
+                        <input type="number" id="total" class="input input-bordered w-full bg-slate-800 border-slate-700" placeholder="Rp 0" min="0" step="1000" required>
+                        <label class="label">
+                            <span class="label-text-alt text-emerald-400">Format: Harga per jam × Durasi booking</span>
+                        </label>
+                    </div>
+
+                    <div class="form-control w-full mb-6">
+                        <label class="label">
+                            <span class="label-text font-semibold">Keterangan Tambahan (Opsional)</span>
+                        </label>
+                        <textarea id="keterangan" class="textarea textarea-bordered bg-slate-800 border-slate-700 h-24" placeholder="Catatan atau bukti transaksi..."></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-emerald-600 text-white btn-block font-bold mb-3">
+                        ✅ Konfirmasi Pembayaran
+                    </button>
+                    <button type="button" onclick="location.href='dashboard.html'" class="btn btn-ghost btn-block btn-outline">
+                        Batal
+                    </button>
+                </form>
+
+                <div id="success" class="alert alert-success mt-6 hidden">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <span id="successText"></span>
+                </div>
+
+                <div id="error" class="alert alert-error mt-6 hidden">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l-2-2m0 0l-2-2m2 2l2-2m-2 2l-2 2m2-2l2 2m-2-2l-2-2m2 2l2 2"/></svg>
+                    <span id="errorText"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="alert alert-info mt-8 bg-blue-900/30 border-blue-700">
+            <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <div>
+                <h3 class="font-bold">ℹ️ Informasi Pembayaran</h3>
+                <div class="text-xs">
+                    • Admin akan memverifikasi pembayaran Anda dalam 1-2 jam<br>
+                    • Jika membayar cash, sebutkan ID Booking saat tiba di studio<br>
+                    • Simpan bukti transaksi untuk konfirmasi
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/auth.js"></script>
+    <script src="js/api.js"></script>
+    <script>
+        checkAuth();
+
+        // Fungsi untuk format currency
+        function formatCurrency(value) {
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: 0
+            }).format(value);
+        }
+
+        // Auto format input total
+        document.getElementById('total').addEventListener('input', function(e) {
+            this.value = this.value.replace(/\D/g, '');
+        });
+
+        // Submit pembayaran
+        async function bayarSekarang(e) {
+            e.preventDefault();
+            clearMessages();
+
+            const bookingId = document.getElementById('bookingId').value;
+            const metode = document.getElementById('metode').value;
+            const totalBayar = document.getElementById('total').value;
+            const keterangan = document.getElementById('keterangan').value;
+
+            // Validasi
+            if (!bookingId || !metode || !totalBayar) {
+                showError('❌ Lengkapi semua field yang wajib!');
+                return;
+            }
+
+            if (parseInt(totalBayar) <= 0) {
+                showError('❌ Jumlah pembayaran harus lebih dari 0!');
+                return;
+            }
+
+            try {
+                const data = {
+                    booking: parseInt(bookingId),
+                    metode_pembayaran: metode,
+                    total_bayar: parseInt(totalBayar),
+                    bukti_transaksi: keterangan || "Uploaded via Web"
+                };
+
+                const res = await apiRequest('pembayaran', 'POST', data);
+                
+                if (res) {
+                    showSuccess(`✅ Pembayaran Berhasil! Total: ${formatCurrency(totalBayar)}`);
+                    setTimeout(() => {
+                        alert("Pembayaran Berhasil! Admin akan memverifikasi.\nTerima kasih telah menggunakan Tone Space!");
+                        location.href = 'dashboard.html';
+                    }, 2000);
+                } else {
+                    showError('❌ Gagal memproses pembayaran. Coba lagi!');
+                }
+            } catch (err) {
+                showError('❌ Error: ' + err.message);
+                console.error(err);
+            }
+        }
+
+        function showError(msg) {
+            const errorDiv = document.getElementById('error');
+            document.getElementById('errorText').textContent = msg;
+            errorDiv.classList.remove('hidden');
+        }
+
+        function showSuccess(msg) {
+            const successDiv = document.getElementById('success');
+            document.getElementById('successText').textContent = msg;
+            successDiv.classList.remove('hidden');
+        }
+
+        function clearMessages() {
+            document.getElementById('error').classList.add('hidden');
+            document.getElementById('success').classList.add('hidden');
+        }
+
+        // Event listener
+        document.getElementById('formPembayaran').addEventListener('submit', bayarSekarang);
+    </script>
+</body>
+</html>

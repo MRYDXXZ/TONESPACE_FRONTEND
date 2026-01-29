@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Booking | Tone Space</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+      href="https://cdn.jsdelivr.net/npm/daisyui@4.4.19/dist/full.min.css"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="bg-base-200 min-h-screen">
+    <div class="navbar bg-base-100 px-8 border-b border-white/5">
+      <div class="flex-1 text-2xl font-black text-emerald-500">TONE SPACE.</div>
+      <div class="flex-none">
+        <button
+          class="btn btn-ghost"
+          onclick="location.href = 'dashboard.html'"
+        >
+          Kembali ke Dashboard
+        </button>
+        <button
+          class="btn btn-error btn-outline btn-sm ml-4"
+          onclick="logout()"
+        >
+          Logout
+        </button>
+      </div>
+    </div>
+
+    <div class="p-10 max-w-4xl mx-auto">
+      <h2 class="text-3xl font-bold mb-2">📅 Form Booking Studio</h2>
+      <p class="text-slate-400 text-sm mb-8">
+        Lengkapi form berikut untuk melakukan booking studio
+      </p>
+
+      <div class="card bg-base-100 shadow-xl border border-white/5">
+        <div class="card-body">
+          <form id="formBooking">
+            <div class="form-control w-full mb-6">
+              <label class="label">
+                <span class="label-text font-bold text-base"
+                  >1. Pilih Pemusik</span
+                >
+              </label>
+              <select
+                id="selectPemusik"
+                class="select select-bordered w-full"
+                required
+              >
+                <option value="">-- Muat Data Pemusik --</option>
+              </select>
+            </div>
+
+            <div class="form-control w-full mb-6">
+              <label class="label">
+                <span class="label-text font-bold text-base"
+                  >2. Pilih Studio</span
+                >
+              </label>
+              <select
+                id="selectStudio"
+                class="select select-bordered w-full"
+                required
+              >
+                <option value="">-- Pilih Studio --</option>
+              </select>
+            </div>
+
+            <div class="form-control w-full mb-6">
+              <label class="label">
+                <span class="label-text font-bold text-base"
+                  >3. Pilih Jadwal</span
+                >
+              </label>
+              <select
+                id="selectJadwal"
+                class="select select-bordered w-full"
+                required
+              >
+                <option value="">-- Pilih Jadwal --</option>
+              </select>
+            </div>
+
+            <button
+              type="submit"
+              class="btn btn-emerald-600 text-white btn-block font-bold"
+            >
+              ✅ Booking Sekarang
+            </button>
+          </form>
+
+          <div id="error" class="alert alert-error mt-6 hidden">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="stroke-current shrink-0 h-6 w-6"
+              fill="none"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M10 14l-2-2m0 0l-2-2m2 2l2-2m-2 2l-2 2m2-2l2 2m-2-2l-2-2m2 2l2 2"
+              />
+            </svg>
+            <span id="errorText"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="js/auth.js"></script>
+    <script src="js/api.js"></script>
+    <script>
+      checkAuth();
+
+      // State untuk menyimpan data
+      let allStudio = [];
+      let allJadwal = [];
+
+      // Load daftar Pemusik
+      async function loadPemusik() {
+        try {
+          const pemusik = await apiRequest("pemusik");
+          const selectPemusik = document.getElementById("selectPemusik");
+
+          if (pemusik && pemusik.length > 0) {
+            selectPemusik.innerHTML =
+              '<option value="">-- Pilih Pemusik --</option>' +
+              pemusik
+                .map(
+                  (p) =>
+                    `<option value="${p.id}">${p.nama || p.user?.username || "Pemusik " + p.id} ${p.email ? "(" + p.email + ")" : ""}</option>`,
+                )
+                .join("");
+          } else {
+            showError("Tidak ada data pemusik");
+          }
+        } catch (e) {
+          showError("Error loading pemusik: " + e.message);
+          console.error(e);
+        }
+      }
+
+      // Load daftar Studio
+      async function loadStudios() {
+        try {
+          allStudio = await apiRequest("studios");
+          const selectStudio = document.getElementById("selectStudio");
+
+          if (allStudio && allStudio.length > 0) {
+            selectStudio.innerHTML =
+              '<option value="">-- Pilih Studio --</option>' +
+              allStudio
+                .map(
+                  (s) =>
+                    `<option value="${s.id}">${s.nama} (${s.lokasi}) - Rp${Number(s.harga_per_jam).toLocaleString()}</option>`,
+                )
+                .join("");
+            selectStudio.addEventListener("change", loadJadwalByStudio);
+          } else {
+            showError("Tidak ada data studio");
+          }
+        } catch (e) {
+          showError("Error loading studios: " + e.message);
+          console.error(e);
+        }
+      }
+
+      // Load semua Jadwal saat awal
+      async function loadAllJadwal() {
+        try {
+          allJadwal = await apiRequest("jadwal");
+        } catch (e) {
+          console.error("Error loading jadwal:", e);
+        }
+      }
+
+      // Load Jadwal berdasarkan Studio yang dipilih
+      function loadJadwalByStudio() {
+        clearError();
+        const studioId = document.getElementById("selectStudio").value;
+
+        if (!studioId) {
+          document.getElementById("selectJadwal").innerHTML =
+            '<option value="">-- Pilih Jadwal --</option>';
+          return;
+        }
+
+        try {
+          // Filter jadwal: hanya yang cocok dengan studio dan tersedia
+          const filteredJadwal = allJadwal.filter(
+            (j) =>
+              String(j.studio) === String(studioId) &&
+              (j.is_tersedia === true || j.is_tersedia === "true"),
+          );
+
+          const selectJadwal = document.getElementById("selectJadwal");
+          if (filteredJadwal.length > 0) {
+            selectJadwal.innerHTML =
+              '<option value="">-- Pilih Jadwal --</option>' +
+              filteredJadwal
+                .map((j) => {
+                  const studioName = j.studio_detail
+                    ? j.studio_detail.nama
+                    : "Studio";
+                  const jamMulai = new Date(j.jam_mulai).toLocaleString(
+                    "id-ID",
+                  );
+                  return `<option value="${j.id}">${studioName} | ${jamMulai}</option>`;
+                })
+                .join("");
+          } else {
+            selectJadwal.innerHTML =
+              '<option value="">-- Tidak ada jadwal tersedia --</option>';
+            showError(
+              "⚠️ Studio ini tidak memiliki jadwal yang tersedia saat ini",
+            );
+          }
+        } catch (e) {
+          showError("Error loading jadwal: " + e.message);
+          console.error(e);
+        }
+      }
+
+      // Submit Booking
+      async function submitBooking(e) {
+        e.preventDefault();
+        clearError();
+
+        const pemusikId = document.getElementById("selectPemusik").value;
+        const jadwalId = document.getElementById("selectJadwal").value;
+
+        if (!pemusikId || !jadwalId) {
+          showError("❌ Lengkapi semua field sebelum booking!");
+          return;
+        }
+
+        try {
+          // Find selected jadwal to get jam_mulai date
+          const selectedJadwal = allJadwal.find(j => String(j.id) === String(jadwalId));
+          
+          if (!selectedJadwal || !selectedJadwal.jam_mulai) {
+            showError("❌ Error: Jadwal tidak valid!");
+            return;
+          }
+
+          // Extract date from jam_mulai (format: 2026-01-30T13:00:00)
+          const jamMulai = selectedJadwal.jam_mulai;
+          const tanggalBooking = jamMulai.split('T')[0]; // Get YYYY-MM-DD
+
+          console.log('Sending booking:', {
+            jadwal: parseInt(jadwalId),
+            pemusik: parseInt(pemusikId),
+            tanggal_booking: tanggalBooking,
+          });
+
+          const result = await apiRequest('booking', 'POST', {
+            jadwal: parseInt(jadwalId),
+            pemusik: parseInt(pemusikId),
+            tanggal_booking: tanggalBooking,
+          });
+
+          console.log('Booking result:', result);
+          alert("✅ Booking Berhasil Dibuat! Silakan cek di Dashboard.");
+          location.href = "dashboard.html";
+        } catch (e) {
+          console.error('Booking error:', e);
+          showError("❌ Error: " + e.message);
+        }
+      }
+
+      function showError(msg) {
+        const errorDiv = document.getElementById("error");
+        const errorText = document.getElementById("errorText");
+        errorText.textContent = msg;
+        errorDiv.classList.remove("hidden");
+      }
+
+      function clearError() {
+        document.getElementById("error").classList.add("hidden");
+        document.getElementById("errorText").textContent = "";
+      }
+
+      // Event listeners
+      document
+        .getElementById("formBooking")
+        .addEventListener("submit", submitBooking);
+
+      // Load data saat halaman dibuka
+      window.onload = () => {
+        loadPemusik();
+        loadStudios();
+        loadAllJadwal();
+      };
+    </script>
+  </body>
+</html>
